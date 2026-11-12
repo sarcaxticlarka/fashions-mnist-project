@@ -161,10 +161,61 @@ class ResNetSmall(nn.Module):
         return self.stage3[-1].conv2
 
 
+class CNNTiny(nn.Module):
+    """Ultra-lightweight CNN for edge/mobile deployment on Fashion-MNIST.
+
+    Structure:
+      Input: (B, 1, 28, 28)
+      Block 1: [Conv(1->16, 3, pad=1) -> BN -> ReLU -> Conv(16->16, 3, pad=1) -> BN -> ReLU] -> Pool -> (B, 16, 14, 14)
+      Block 2: [Conv(16->32, 3, pad=1) -> BN -> ReLU -> Conv(32->32, 3, pad=1) -> BN -> ReLU] -> Pool -> (B, 32, 7, 7)
+      GAP: AdaptiveAvgPool2d((1, 1)) -> (B, 32, 1, 1)
+      Classifier: Dropout(0.2) -> Linear(32, num_classes)
+    ~17k trainable parameters; only the final head is a fully connected layer.
+    """
+    def __init__(self, num_classes=10, dropout=0.2):
+        super().__init__()
+        self.block1 = nn.Sequential(
+            nn.Conv2d(1, 16, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(16),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(16, 16, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(16),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+        )
+        self.block2 = nn.Sequential(
+            nn.Conv2d(16, 32, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(32, 32, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+        )
+        self.gap = nn.AdaptiveAvgPool2d((1, 1))
+        self.classifier = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(32, num_classes),
+        )
+
+    def forward(self, x):
+        x = self.block1(x)
+        x = self.block2(x)
+        x = self.gap(x)
+        x = self.classifier(x)
+        return x
+
+    def get_last_conv_layer(self):
+        """Returns the last convolutional layer for Grad-CAM."""
+        return self.block2[3]
+
+
 def get_model(name: str, num_classes: int = 10, **kwargs):
     """Model factory."""
     if name.startswith("ResNetSmall"):
         return ResNetSmall(num_classes=num_classes, **kwargs)
+    if name in ("CNNTiny", "CNNTiny_Aug"):
+        return CNNTiny(num_classes=num_classes, **kwargs)
     if name in ("CNN2Block", "CNN2Block_Aug"):
         return CNN2Block(num_classes=num_classes, **kwargs)
     if name in ("CNN3Block_GAP", "CNN3BlockGAP") or name.startswith("CNN3Block_GAP"):
