@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 import numpy as np
 
-from src.cnn_models import CNN2Block, CNN3BlockGAP, ResNetSmall, get_model, count_parameters
+from src.cnn_models import CNN2Block, CNN3BlockGAP, ResNetSmall, CNNTiny, get_model, count_parameters
 from src.cnn_explain import GradCAM
 
 
@@ -62,6 +62,42 @@ class TestCNNArchitectures(unittest.TestCase):
         for model in models:
             conv = model.get_last_conv_layer()
             self.assertIsInstance(conv, nn.Conv2d, f"Last conv in {type(model).__name__} is not Conv2d")
+
+
+class TestCNNTiny(unittest.TestCase):
+    """Test suite for the lightweight CNNTiny edge model."""
+
+    def test_cnntiny_instantiation_and_parameter_budget(self):
+        """CNNTiny should be a compact model well under the larger Phase 2 CNNs."""
+        m_tiny = get_model("CNNTiny")
+        self.assertIsInstance(m_tiny, CNNTiny)
+        self.assertEqual(count_parameters(m_tiny), 16794)
+        self.assertLess(count_parameters(m_tiny), 50_000)
+
+        # Alias used by the augmentation ablation.
+        m_tiny_aug = get_model("CNNTiny_Aug")
+        self.assertIsInstance(m_tiny_aug, CNNTiny)
+
+        # Unknown model still raises ValueError.
+        with self.assertRaises(ValueError):
+            get_model("NonExistentModel")
+
+    def test_cnntiny_forward_pass_output_shapes(self):
+        """Verify forward pass output dimensions across single-item and mini-batch inputs."""
+        m_tiny = get_model("CNNTiny")
+        m_tiny.eval()
+        for b in (1, 4):
+            x = torch.randn(b, 1, 28, 28)
+            with torch.no_grad():
+                out = m_tiny(x)
+            self.assertEqual(out.shape, (b, 10), f"Failed for CNNTiny with batch {b}")
+            self.assertTrue(torch.isfinite(out).all(), "Non-finite output in CNNTiny")
+
+    def test_cnntiny_get_last_conv_layer(self):
+        """Ensure get_last_conv_layer returns a Conv2d module for Grad-CAM."""
+        m_tiny = get_model("CNNTiny")
+        conv = m_tiny.get_last_conv_layer()
+        self.assertIsInstance(conv, nn.Conv2d, "Last conv in CNNTiny is not Conv2d")
 
 
 class TestGradCAM(unittest.TestCase):
