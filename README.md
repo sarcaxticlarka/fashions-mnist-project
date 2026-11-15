@@ -45,7 +45,7 @@ fashion-mnist-phase1/
 │   ├── experiment.py         tune on val -> refit train+val -> single test evaluation
 │   ├── analysis.py           confusion, McNemar, bootstrap CI, error analysis, plots
 │   ├── plotting.py           consistent styling and palettes
-│   ├── cnn_models.py         PyTorch CNNs (CNN2Block, CNN3BlockGAP)
+│   ├── cnn_models.py         PyTorch CNNs (CNN2Block, CNN3BlockGAP, CNNTiny)
 │   ├── cnn_dataset.py        PyTorch Dataset & DataLoader with spatial augmentation
 │   ├── cnn_trainer.py        AdamW + CosineAnnealing + EarlyStopping + profiling
 │   └── cnn_explain.py        Grad-CAM saliency heatmaps for upper-body garments
